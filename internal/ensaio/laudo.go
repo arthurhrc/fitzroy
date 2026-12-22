@@ -3,6 +3,7 @@ package ensaio
 import (
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -99,7 +100,7 @@ func Tempo(d time.Duration) string {
 		return fmt.Sprintf("%d ms", d.Milliseconds())
 	}
 	if d < time.Minute {
-		return fmt.Sprintf("%.1f s", d.Seconds())
+		return strings.Replace(fmt.Sprintf("%.1f s", d.Seconds()), ".", ",", 1)
 	}
 	return d.Round(time.Second).String()
 }
