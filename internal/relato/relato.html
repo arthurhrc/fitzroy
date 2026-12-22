@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Antessala: {{.Nome}}</title>
+<style>
+/* Livro-caixa: colunas de números alinhadas e tinta vermelha só para o que não fecha. */
+:root { color-scheme: light; --fundo: #f2f4f7; --papel: #fff; --tinta: #1b2433; --apoio: #566176; --linha: #d3d9e2; --erro: #b3261e; --erro-claro: #fbe9e7; --certo: #1d6b45; --barra: #8fa3c2; }
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--fundo); color: var(--tinta); font: 16px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; padding: 48px max(16px, calc(50% - 500px)) 80px; }
+h1, h2 { font-family: Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif; line-height: 1.15; text-wrap: balance; }
+h1 { font-size: clamp(30px, 5vw, 46px); max-width: 24ch; }
+h2 { font-size: 24px; margin-top: 52px; }
+h3 { font-size: 17px; line-height: 1.4; overflow-wrap: anywhere; }
+.resumo { margin-top: 12px; color: var(--apoio); max-width: 70ch; overflow-wrap: anywhere; }
+.certo { color: var(--certo); }
+.erro { color: var(--erro); font-weight: 600; }
+article { margin-top: 20px; background: var(--papel); border-top: 3px solid var(--erro); padding: 18px 20px; }
+.rolagem { overflow-x: auto; margin-top: 14px; background: var(--papel); }
+article .rolagem { max-height: 420px; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 15px; }
+th { text-align: left; color: var(--apoio); font-weight: 600; font-size: 13px; }
+th, td { padding: 8px 12px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+.n { text-align: right; white-space: nowrap; }
+.valor { font-family: ui-monospace, Consolas, monospace; font-size: 14px; overflow-wrap: anywhere; }
+article td:last-child { background: var(--erro-claro); }
+ul { margin-top: 12px; padding-left: 20px; display: grid; gap: 6px; }
+li { overflow-wrap: anywhere; }
+code { font: 14px ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+.barra { display: block; height: 6px; margin-top: 6px; background: var(--barra); min-width: 1px; }
+.resto { margin-top: 10px; color: var(--apoio); font-size: 14px; }
+</style>
+</head>
+<body>
+<h1>{{if .Parou}}A migração não chegou ao fim{{else if .Problemas}}{{len .Problemas}} {{if eq (len .Problemas) 1}}motivo{{else}}motivos{{end}} para não rodar em produção{{else}}<span class="certo">Nada fora do declarado</span>{{end}}</h1>
+<p class="resumo">{{.Nome}}. {{.Migracao}} sobre {{.Copia}}, em PostgreSQL {{.Versao}}. A migração levou {{tempo .Duracao}}.</p>
+
+{{if .Problemas}}<h2>O que reprova</h2>
+{{range .Problemas}}{{$p := .}}<article>
+  <h3>{{if .Tabela}}{{.Tabela}}: {{end}}{{.Texto}}</h3>
+  {{if .Exemplos}}<div class="rolagem" tabindex="0" role="region" aria-label="Linhas de {{.Tabela}}"><table>
+    <tr>{{if (index .Exemplos 0).Chave}}<th>chave</th>{{end}}<th>{{index .Rotulos 0}}</th>{{if index .Rotulos 1}}<th>{{index .Rotulos 1}}</th>{{end}}</tr>
+    {{range .Exemplos}}<tr>{{if .Chave}}<td class="valor">{{.Chave}}</td>{{end}}<td class="valor">{{.De}}</td>{{if index $p.Rotulos 1}}<td class="valor">{{.Para}}</td>{{end}}</tr>
+    {{end}}</table></div>
+  {{with .Restam (len .Exemplos)}}<p class="resto">E mais {{linhas .}} fora desta amostra.</p>{{end}}{{end}}
+</article>
+{{end}}{{end}}
+
+{{if .Conferidas}}<h2>O que confere</h2>
+<ul>{{range .Conferidas}}<li>{{.}}</li>{{end}}</ul>{{end}}
+
+{{if .Tabelas}}<h2>Tabela por tabela</h2>
+<div class="rolagem" tabindex="0" role="region" aria-label="Contagem por tabela"><table>
+  <tr><th>tabela</th><th class="n">antes</th><th class="n">depois</th><th class="n">mudaram</th><th class="n">sumiram</th><th class="n">surgiram</th></tr>
+  {{range .Tabelas}}<tr><td>{{.Nome}}{{if .Sumiu}} (sumiu){{end}}</td><td class="n">{{milhar .Antes}}</td><td class="n">{{milhar .Depois}}</td><td class="n">{{milhar .Mudaram}}</td><td class="n">{{milhar .Sumiram}}</td><td class="n">{{milhar .Surgiram}}</td></tr>
+  {{end}}</table></div>
+<p class="resto">"Mudaram" conta linhas com valor diferente em uma coluna que já existia e não tem regra declarada.</p>{{end}}
+
+<h2>Travas</h2>
+{{if .Travas}}<div class="rolagem" tabindex="0" role="region" aria-label="Travas tomadas"><table>
+  <tr><th>tabela</th><th>impede</th><th class="n">por</th><th>modo</th><th>pedida em</th></tr>
+  {{$limite := .Limite}}{{range .Travas}}<tr><td>{{.Tabela}}</td><td>{{or .Bloqueia "não bloqueia"}}</td><td class="n{{if and .Bloqueia (gt .Duracao $limite)}} erro{{end}}">{{tempo .Duracao}}</td><td><code>{{.Modo}}</code></td><td><code>{{.Onde}}</code></td></tr>
+  {{end}}</table></div>
+<p class="resto">Limite declarado para travas que bloqueiam: {{tempo .Limite}}.</p>{{else}}<p class="resumo">Nenhuma trava vista em tabelas que já existiam.</p>{{end}}
+
+{{if .Passos}}{{$passos := .Passos}}<h2>Quanto durou</h2>
+<div class="rolagem" tabindex="0" role="region" aria-label="Duração dos comandos"><table>
+  <tr><th class="n">linha</th><th>comando</th><th class="n">tempo</th></tr>
+  {{range .Passos}}<tr><td class="n">{{if .Linha}}{{.Linha}}{{end}}</td><td><code>{{.Resumo}}</code><span class="barra" style="width: {{parte .Duracao $passos}}%"></span></td><td class="n">{{tempo .Duracao}}</td></tr>
+  {{end}}</table></div>{{end}}
+
+{{if .Notas}}<h2>Notas</h2>
+<ul>{{range .Notas}}<li>{{.}}</li>{{end}}</ul>{{end}}
+</body>
+</html>
