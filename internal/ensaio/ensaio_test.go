@@ -13,13 +13,13 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/arthurhrc/antessala/internal/apoio"
-	"github.com/arthurhrc/antessala/internal/banco"
+	"github.com/arthurhrc/fitzroy/internal/apoio"
+	"github.com/arthurhrc/fitzroy/internal/banco"
 )
 
 // O próprio binário de teste faz o papel do comando de migração.
 func TestMain(m *testing.M) {
-	if sql := os.Getenv("ANTESSALA_TESTE_SQL"); sql != "" {
+	if sql := os.Getenv("FITZROY_TESTE_SQL"); sql != "" {
 		if err := comandoFalso(sql); err != nil {
 			fmt.Println(err)
 			os.Exit(3)
@@ -32,7 +32,7 @@ func TestMain(m *testing.M) {
 func comandoFalso(sql string) error {
 	ctx := context.Background()
 	fmt.Println("migrando", os.Getenv("DATABASE_URL"))
-	c, err := pgx.Connect(ctx, os.Getenv(os.Getenv("ANTESSALA_TESTE_VARIAVEL")))
+	c, err := pgx.Connect(ctx, os.Getenv(os.Getenv("FITZROY_TESTE_VARIAVEL")))
 	if err != nil {
 		return err
 	}
@@ -154,7 +154,7 @@ func TestMigracoes(t *testing.T) {
 			if tem := textos(l); !slices.Equal(tem, caso.quero) {
 				t.Errorf("quero:\n  %s\nveio:\n  %s", strings.Join(caso.quero, "\n  "), strings.Join(tem, "\n  "))
 			}
-			if s := apoio.Valor(t, bd, "select count(*)::text from pg_namespace where nspname = 'antessala'"); s != "0" {
+			if s := apoio.Valor(t, bd, "select count(*)::text from pg_namespace where nspname = 'fitzroy'"); s != "0" {
 				t.Error("o retrato ficou no banco")
 			}
 		})
@@ -301,8 +301,8 @@ func TestSemValores(t *testing.T) {
 
 func planoComComando(t *testing.T, bd, variavel, sql string) *Plano {
 	t.Helper()
-	t.Setenv("ANTESSALA_TESTE_SQL", sql)
-	t.Setenv("ANTESSALA_TESTE_VARIAVEL", variavel)
+	t.Setenv("FITZROY_TESTE_SQL", sql)
+	t.Setenv("FITZROY_TESTE_VARIAVEL", variavel)
 	p := &Plano{Nome: "teste", Copia: bd, Comando: []string{os.Args[0]}, TravaMaxima: "1m"}
 	if err := p.preparar(); err != nil {
 		t.Fatal(err)

@@ -11,7 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/arthurhrc/antessala/internal/banco"
+	"github.com/arthurhrc/fitzroy/internal/banco"
 )
 
 var servidor string

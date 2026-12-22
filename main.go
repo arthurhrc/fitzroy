@@ -1,4 +1,4 @@
-// Antessala ensaia uma migração de PostgreSQL em uma cópia e mostra o que ela
+// FitzRoy ensaia uma migração de PostgreSQL em uma cópia e mostra o que ela
 // fez com os dados antes que ela chegue à produção.
 package main
 
@@ -12,8 +12,8 @@ import (
 	"path/filepath"
 	"syscall"
 
-	"github.com/arthurhrc/antessala/internal/ensaio"
-	"github.com/arthurhrc/antessala/internal/relato"
+	"github.com/arthurhrc/fitzroy/internal/ensaio"
+	"github.com/arthurhrc/fitzroy/internal/relato"
 )
 
 var errReprovou = errors.New("a migração foi reprovada")
@@ -32,9 +32,9 @@ func main() {
 func rodar() error {
 	amostra := flag.Int("amostra", 50, "linhas guardadas no relatório para cada problema")
 	semValores := flag.Bool("sem-valores", false, "mostra só contagens e nomes, sem nenhum valor das linhas")
-	saida := flag.String("relatorio", "antessala.html", "arquivo do relatório")
+	saida := flag.String("relatorio", "fitzroy.html", "arquivo do relatório")
 	flag.Usage = func() {
-		fmt.Fprintln(flag.CommandLine.Output(), "uso: antessala [opções] ensaio.json")
+		fmt.Fprintln(flag.CommandLine.Output(), "uso: fitzroy [opções] ensaio.json")
 		flag.PrintDefaults()
 	}
 	flag.Parse()

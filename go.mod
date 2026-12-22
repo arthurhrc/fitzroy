@@ -1,4 +1,4 @@
-module github.com/arthurhrc/antessala
+module github.com/arthurhrc/fitzroy
 
 go 1.26.0
 

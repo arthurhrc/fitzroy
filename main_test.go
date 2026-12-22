@@ -12,7 +12,7 @@ import (
 // Do comando ao relatório, com o servidor temporário que o usuário teria.
 func TestExemploIngenuoDePontaAPonta(t *testing.T) {
 	pasta := t.TempDir()
-	exe := filepath.Join(pasta, "antessala.exe")
+	exe := filepath.Join(pasta, "fitzroy.exe")
 	if s, err := exec.Command("go", "build", "-o", exe, ".").CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, s)
 	}
@@ -43,7 +43,7 @@ func TestExemploIngenuoDePontaAPonta(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, s := range sobras {
-		if strings.HasPrefix(s.Name(), "antessala-") {
+		if strings.HasPrefix(s.Name(), "fitzroy-") {
 			t.Errorf("a cópia dos dados ficou em %s", s.Name())
 		}
 	}

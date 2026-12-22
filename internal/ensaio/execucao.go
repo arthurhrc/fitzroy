@@ -17,8 +17,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/arthurhrc/antessala/internal/banco"
-	"github.com/arthurhrc/antessala/internal/roteiro"
+	"github.com/arthurhrc/fitzroy/internal/banco"
+	"github.com/arthurhrc/fitzroy/internal/roteiro"
 )
 
 type execucao struct {

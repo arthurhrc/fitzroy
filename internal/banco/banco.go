@@ -22,7 +22,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/arthurhrc/antessala/internal/roteiro"
+	"github.com/arthurhrc/fitzroy/internal/roteiro"
 )
 
 // Marca é o comentário que o banco precisa ter para ser aceito. Fica fora do
@@ -72,7 +72,7 @@ func Temporario(versao int) (endereco string, parar func() error, err error) {
 	if err != nil {
 		return "", nil, err
 	}
-	pasta, err := os.MkdirTemp("", "antessala-")
+	pasta, err := os.MkdirTemp("", "fitzroy-")
 	if err != nil {
 		return "", nil, err
 	}

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/arthurhrc/antessala/internal/banco"
+	"github.com/arthurhrc/fitzroy/internal/banco"
 )
 
 // Plano é o arquivo que descreve o ensaio. Os caminhos são relativos a ele.

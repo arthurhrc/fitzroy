@@ -10,7 +10,7 @@ import (
 )
 
 // esquema guarda a cópia das tabelas como eram antes da migração.
-const esquema = "antessala"
+const esquema = "fitzroy"
 
 type coluna struct {
 	num  int16

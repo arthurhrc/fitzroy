@@ -12,8 +12,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/arthurhrc/antessala/internal/apoio"
-	"github.com/arthurhrc/antessala/internal/banco"
+	"github.com/arthurhrc/fitzroy/internal/apoio"
+	"github.com/arthurhrc/fitzroy/internal/banco"
 )
 
 func TestMain(m *testing.M) { apoio.Rodar(m) }

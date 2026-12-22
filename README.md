@@ -1,11 +1,11 @@
-# Antessala
+# FitzRoy
 
 Ensaia uma migração de PostgreSQL em uma cópia e mostra as linhas que ela estragou, antes de ela chegar à produção.
 
-Você entrega um `pg_dump` e a migração. A Antessala restaura a cópia em um PostgreSQL temporário, tira um retrato, roda a migração e compara linha por linha, pela chave primária. O que você declarou como esperado passa. O resto reprova.
+Você entrega um `pg_dump` e a migração. O FitzRoy restaura a cópia em um PostgreSQL temporário, tira um retrato, roda a migração e compara linha por linha, pela chave primária. O que você declarou como esperado passa. O resto reprova.
 
 ```
-$ antessala exemplos/centavos/ingenua.json
+$ fitzroy exemplos/centavos/ingenua.json
 Centavos com ponto flutuante
 ingenua.sql sobre copia.sql, PostgreSQL 17.5, em 1,7 s
 
@@ -22,15 +22,21 @@ travas que bloqueiam
   pedidos: leitura e escrita por 2 ms (linha 3: ALTER TABLE pedidos ADD COLUMN valor_centavos bigint)
 ```
 
-São 3 linhas erradas em 200.000, cada uma por um centavo. O mesmo resultado sai em `antessala.html`, com a contagem de cada tabela, todas as travas e o tempo de cada comando.
+São 3 linhas erradas em 200.000, cada uma por um centavo. O mesmo resultado sai em `fitzroy.html`, com a contagem de cada tabela, todas as travas e o tempo de cada comando.
+
+## Por que FitzRoy
+
+Robert FitzRoy (1805-1865) foi o oficial da marinha britânica que comandou o HMS Beagle na viagem de Darwin. Em 1854, assumiu o serviço de meteorologia que deu origem ao Met Office. Depois que uma tempestade afundou o navio Royal Charter, em 1859, ele organizou um sistema de avisos: a partir de 1861, cones e tambores içados em mastros diziam aos portos que vinha vendaval. Às suas previsões ele deu o nome de *forecasts*.
+
+A ferramenta faz o mesmo por uma migração: avisa da tempestade antes de o navio sair do porto. A decisão de zarpar continua sendo sua.
 
 ## Experimente
 
 Precisa de Go 1.26 ou mais novo. Não precisa ter PostgreSQL nem Docker: na primeira vez, o servidor temporário é baixado.
 
 ```sh
-git clone https://github.com/arthurhrc/antessala
-cd antessala
+git clone https://github.com/arthurhrc/fitzroy
+cd fitzroy
 go run . exemplos/centavos/ingenua.json
 ```
 
@@ -88,7 +94,7 @@ O terminal e o relatório mostram valores reais da cópia. Com `-sem-valores`, s
 A migração roda de verdade, então o destino precisa poder ser perdido:
 
 - Com um arquivo, o destino é sempre o servidor temporário, em uma porta livre de `127.0.0.1`. Ele é apagado no fim.
-- Com um endereço, a Antessala recusa o banco que não tiver esta marca, ou que tiver outra conexão aberta. Ela nunca cria a marca por você.
+- Com um endereço, o FitzRoy recusa o banco que não tiver esta marca, ou que tiver outra conexão aberta. Ele nunca cria a marca por você.
 
   ```sql
   COMMENT ON DATABASE copia_de_ensaio IS 'descartavel';
@@ -105,11 +111,11 @@ Senhas de conexão saem como `***`, inclusive na saída do comando.
 - Em um arquivo SQL, as travas são lidas antes de cada `COMMIT`. Em `comando`, `DO`, `CALL` e `CREATE INDEX CONCURRENTLY`, são observadas de fora a cada 5 ms, e uma mais curta pode escapar.
 - São comparados tabelas, colunas e linhas. Índices, restrições, sequências, visões, funções e permissões não.
 - Sem chave primária, a comparação é por conteúdo: uma linha alterada aparece como uma que sumiu e outra que surgiu, e regras não se aplicam.
-- O retrato ocupa mais uma vez o tamanho dos dados e fica no esquema `antessala` da cópia durante o ensaio. Foi usado com centenas de milhares de linhas, não com bilhões.
+- O retrato ocupa mais uma vez o tamanho dos dados e fica no esquema `fitzroy` da cópia durante o ensaio. Foi usado com centenas de milhares de linhas, não com bilhões.
 - O servidor temporário vai do PostgreSQL 13 ao 18, usa ordenação `C`, não roda como root e só tem as extensões que acompanham o PostgreSQL, quando o pacote as traz. Para PostGIS e outras, use o endereço de um banco com elas.
 
 ## Parecidos
 
-[migration-rehearsal](https://github.com/Bishu00102/migration-rehearsal) também ensaia em uma cópia e vai mais longe em volta dos dados: `down`, tráfego simulado, mascaramento e MySQL. Ele compara cada tabela por uma impressão digital, depois do `down`; não diz qual linha ficou errada nem confere uma regra. [migrate-safe](https://github.com/ahmed-hashim-pro/migrate-safe) mede travas sob tráfego, e [Squawk](https://github.com/sbdchd/squawk) acha SQL arriscado sem precisar de cópia. Combinam bem com a Antessala.
+[migration-rehearsal](https://github.com/Bishu00102/migration-rehearsal) também ensaia em uma cópia e vai mais longe em volta dos dados: `down`, tráfego simulado, mascaramento e MySQL. Ele compara cada tabela por uma impressão digital, depois do `down`; não diz qual linha ficou errada nem confere uma regra. [migrate-safe](https://github.com/ahmed-hashim-pro/migrate-safe) mede travas sob tráfego, e [Squawk](https://github.com/sbdchd/squawk) acha SQL arriscado sem precisar de cópia. Combinam bem com o FitzRoy.
 
 MIT

@@ -8,7 +8,7 @@ import (
 	"io"
 	"time"
 
-	"github.com/arthurhrc/antessala/internal/ensaio"
+	"github.com/arthurhrc/fitzroy/internal/ensaio"
 )
 
 //go:embed relato.html
