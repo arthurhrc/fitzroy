@@ -110,6 +110,7 @@ Senhas de conexão saem como `***`, inclusive na saída do comando.
 - Os tempos são desta máquina, sem tráfego e, no servidor temporário, sem `fsync`. Servem para comparar e achar o que bloqueia, não para prever a duração. Em produção, uma trava ainda espera as consultas em andamento e enfileira as seguintes.
 - Em um arquivo SQL, as travas são lidas antes de cada `COMMIT`. Em `comando`, `DO`, `CALL` e `CREATE INDEX CONCURRENTLY`, são observadas de fora a cada 5 ms, e uma mais curta pode escapar.
 - São comparados tabelas, colunas e linhas. Índices, restrições, sequências, visões, funções e permissões não.
+- A cópia precisa ser um `pg_dump` ou SQL comum. Um backup em JSON ou CSV tem de virar SQL antes.
 - Sem chave primária, a comparação é por conteúdo: uma linha alterada aparece como uma que sumiu e outra que surgiu, e regras não se aplicam.
 - O retrato ocupa mais uma vez o tamanho dos dados e fica no esquema `fitzroy` da cópia durante o ensaio. Foi usado com centenas de milhares de linhas, não com bilhões.
 - O servidor temporário vai do PostgreSQL 13 ao 18, usa ordenação `C`, não roda como root e só tem as extensões que acompanham o PostgreSQL, quando o pacote as traz. Para PostGIS e outras, use o endereço de um banco com elas.
