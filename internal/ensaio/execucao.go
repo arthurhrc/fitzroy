@@ -42,8 +42,8 @@ func (ts travas) anotar(t Trava) {
 // migrarSQL roda o arquivo comando a comando. Cada comando solto vai dentro de
 // uma transação só dele: o efeito é o mesmo do psql, e antes do COMMIT dá para
 // ler no próprio processo todas as travas que ele segurou.
-func migrarSQL(ctx context.Context, c *pgx.Conn, caminho string, nomes map[int64]string) (*execucao, error) {
-	f, err := os.Open(caminho)
+func migrarSQL(ctx context.Context, c *pgx.Conn, p *Plano, nomes map[int64]string, resumir func(roteiro.Comando) string, semValores bool) (*execucao, error) {
+	f, err := os.Open(p.Migracao)
 	if err != nil {
 		return nil, err
 	}
@@ -75,8 +75,9 @@ func migrarSQL(ctx context.Context, c *pgx.Conn, caminho string, nomes map[int64
 		return err
 	}
 	soltar := func() {
+		fim := time.Now()
 		for k, t := range abertas {
-			t.Duracao = time.Since(desde[k])
+			t.Duracao = fim.Sub(desde[k])
 			x.travas.anotar(t)
 		}
 		clear(abertas)
@@ -84,6 +85,11 @@ func migrarSQL(ctx context.Context, c *pgx.Conn, caminho string, nomes map[int64
 	}
 	sql := func(s string) error { return c.PgConn().Exec(ctx, s).Close() }
 
+	if p.TransacaoUnica {
+		if err := sql("begin"); err != nil {
+			return nil, err
+		}
+	}
 	l := roteiro.Novo(f)
 	for {
 		cmd, err := l.Proximo()
@@ -93,7 +99,7 @@ func migrarSQL(ctx context.Context, c *pgx.Conn, caminho string, nomes map[int64
 		if err != nil {
 			return nil, fmt.Errorf("migração: %w", err)
 		}
-		onde := fmt.Sprintf("linha %d: %s", cmd.Linha, cmd.Resumo())
+		onde := fmt.Sprintf("linha %d: %s", cmd.Linha, resumir(cmd))
 		inicio := time.Now()
 		solto := c.PgConn().TxStatus() == 'I'
 		if solto && podeEnvolver(cmd) {
@@ -120,18 +126,28 @@ func migrarSQL(ctx context.Context, c *pgx.Conn, caminho string, nomes map[int64
 				err = ler(inicio, onde)
 			}
 		}
-		x.passos = append(x.passos, Passo{cmd.Linha, cmd.Resumo(), time.Since(inicio)})
+		x.passos = append(x.passos, Passo{cmd.Linha, resumir(cmd), time.Since(inicio)})
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
 		if err != nil {
 			soltar()
-			x.falha = fmt.Sprintf("a migração falhou na linha %d: %s", cmd.Linha, mensagem(err))
+			x.falha = fmt.Sprintf("a migração falhou na linha %d: %s", cmd.Linha, mensagem(err, semValores))
 			return x, nil
 		}
 		if c.PgConn().TxStatus() == 'I' {
 			soltar()
 		}
+	}
+	if p.TransacaoUnica && len(x.passos) > 0 && c.PgConn().TxStatus() == 'T' {
+		inicio := time.Now()
+		err := sql("commit")
+		x.passos = append(x.passos, Passo{Resumo: "COMMIT", Duracao: time.Since(inicio)})
+		soltar()
+		if err != nil {
+			x.falha = "a migração falhou no COMMIT: " + mensagem(err, semValores)
+		}
+		return x, nil
 	}
 	if c.PgConn().TxStatus() != 'I' {
 		soltar()
@@ -140,10 +156,24 @@ func migrarSQL(ctx context.Context, c *pgx.Conn, caminho string, nomes map[int64
 	return x, nil
 }
 
-func mensagem(err error) string {
+// semMensagem troca o texto do erro, que costuma citar valores da linha.
+func semMensagem(e *pgconn.PgError) string {
+	s := "erro " + e.Code + " do PostgreSQL"
+	for _, x := range [][2]string{{"tabela", e.TableName}, {"coluna", e.ColumnName}, {"restrição", e.ConstraintName}} {
+		if x[1] != "" {
+			s += ", " + x[0] + " " + x[1]
+		}
+	}
+	return s
+}
+
+func mensagem(err error, semValores bool) string {
 	var e *pgconn.PgError
 	if !errors.As(err, &e) {
 		return err.Error()
+	}
+	if semValores {
+		return semMensagem(e)
 	}
 	s := e.Message
 	if e.Detail != "" {
@@ -159,7 +189,7 @@ func podeEnvolver(c roteiro.Comando) bool {
 
 // vigiar observa de fora as travas dos outros processos no mesmo banco, até o
 // contexto acabar. Uma trava mais curta que o intervalo pode escapar.
-func vigiar(ctx context.Context, c *pgx.Conn, nomes map[int64]string) (travas, error) {
+func vigiar(ctx context.Context, c *pgx.Conn, nomes map[int64]string, resumir func(roteiro.Comando) string) (travas, error) {
 	type retencao struct {
 		pid int32
 		k   chaveDaTrava
@@ -194,7 +224,7 @@ func vigiar(ctx context.Context, c *pgx.Conn, nomes map[int64]string) (travas, e
 			}
 			k := retencao{pid, chaveDaTrava{nome, modo}}
 			if vivas[k] == nil {
-				vivas[k] = &visto{primeira: agora, onde: roteiro.Comando{Texto: consulta}.Resumo()}
+				vivas[k] = &visto{primeira: agora, onde: resumir(roteiro.Comando{Texto: consulta})}
 			}
 			vivas[k].ultima = agora
 			return nil

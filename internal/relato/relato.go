@@ -66,10 +66,8 @@ func Terminal(w io.Writer, l *ensaio.Laudo) {
 	}
 	lista(w, "confere", l.Conferidas)
 	var travas []string
-	for _, t := range l.Travas {
-		if b := t.Bloqueia(); b != "" {
-			travas = append(travas, fmt.Sprintf("%s: %s por %s (%s)", t.Tabela, b, ensaio.Tempo(t.Duracao), t.Onde))
-		}
+	for _, t := range l.Bloqueantes() {
+		travas = append(travas, fmt.Sprintf("%s: %s por %s (%s)", t.Tabela, t.Bloqueia(), ensaio.Tempo(t.Duracao), t.Onde))
 	}
 	lista(w, "travas que bloqueiam", travas)
 	lista(w, "notas", l.Notas)

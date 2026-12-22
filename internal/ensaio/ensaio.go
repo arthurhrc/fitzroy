@@ -10,12 +10,17 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/arthurhrc/antessala/internal/banco"
+	"github.com/arthurhrc/antessala/internal/roteiro"
 )
 
 type Opcoes struct {
 	Amostra int // exemplos guardados por problema
+	// SemValores deixa no laudo só contagens e nomes, para ele poder ir a um
+	// log de CI mesmo quando a cópia tem dados pessoais.
+	SemValores bool
 	// Andamento recebe o progresso e a saída do comando da migração.
 	Andamento io.Writer
 }
@@ -25,11 +30,19 @@ type Opcoes struct {
 func Ensaiar(ctx context.Context, p *Plano, o Opcoes) (l *Laudo, err error) {
 	// O endereço pode mudar para o do servidor temporário; os dois têm senha.
 	original := p.Copia
+	if o.SemValores {
+		o.Amostra = 0
+	}
 	copia := *p
 	p = &copia
 	defer func() {
 		if err != nil {
-			err = &erroSemSenha{banco.SemSenha(banco.SemSenha(err.Error(), original), p.Copia), err}
+			texto := err.Error()
+			var e *pgconn.PgError
+			if o.SemValores && errors.As(err, &e) {
+				texto = strings.ReplaceAll(texto, e.Message, semMensagem(e))
+			}
+			err = &erroSemSenha{banco.SemSenha(banco.SemSenha(texto, original), p.Copia), err}
 		}
 	}()
 	l = &Laudo{Nome: p.Nome, Limite: p.limite}
@@ -93,7 +106,7 @@ func Ensaiar(ctx context.Context, p *Plano, o Opcoes) (l *Laudo, err error) {
 	}
 
 	fmt.Fprintln(o.Andamento, "rodando a migração")
-	x, escreveu, err := p.migrar(ctx, c, o.Andamento)
+	x, escreveu, err := p.migrar(ctx, c, o)
 	if err != nil {
 		return nil, err
 	}
@@ -131,7 +144,7 @@ type erroSemSenha struct {
 func (e *erroSemSenha) Error() string { return e.texto }
 func (e *erroSemSenha) Unwrap() error { return e.causa }
 
-func (p *Plano) migrar(ctx context.Context, c *pgx.Conn, saida io.Writer) (x *execucao, escreveu bool, err error) {
+func (p *Plano) migrar(ctx context.Context, c *pgx.Conn, o Opcoes) (x *execucao, escreveu bool, err error) {
 	nomes, err := nomesDasTabelas(ctx, c)
 	if err != nil {
 		return nil, false, err
@@ -142,6 +155,10 @@ func (p *Plano) migrar(ctx context.Context, c *pgx.Conn, saida io.Writer) (x *ex
 		return nil, false, err
 	}
 
+	resumir, saida := roteiro.Comando.Resumo, o.Andamento
+	if o.SemValores {
+		resumir, saida = roteiro.Comando.SemValores, io.Discard
+	}
 	vigia, err := pgx.Connect(ctx, p.Copia)
 	if err != nil {
 		return nil, false, err
@@ -154,7 +171,7 @@ func (p *Plano) migrar(ctx context.Context, c *pgx.Conn, saida io.Writer) (x *ex
 	}
 	fim := make(chan resultado, 1)
 	go func() {
-		ts, err := vigiar(ctxVigia, vigia, nomes)
+		ts, err := vigiar(ctxVigia, vigia, nomes, resumir)
 		fim <- resultado{ts, err}
 	}()
 
@@ -169,7 +186,7 @@ func (p *Plano) migrar(ctx context.Context, c *pgx.Conn, saida io.Writer) (x *ex
 		cfg.DefaultQueryExecMode = pgx.QueryExecModeExec
 		var m *pgx.Conn
 		if m, err = pgx.ConnectConfig(ctx, cfg); err == nil {
-			x, err = migrarSQL(ctx, m, p.Migracao, nomes)
+			x, err = migrarSQL(ctx, m, p, nomes, resumir, o.SemValores)
 			_ = m.Close(context.WithoutCancel(ctx))
 		}
 	} else {
@@ -229,8 +246,8 @@ func (l *Laudo) travas(ts travas) {
 		}
 		return strings.Compare(a.Tabela+a.Modo, b.Tabela+b.Modo)
 	})
-	for _, t := range l.Travas {
-		if t.Bloqueia() != "" && t.Duracao > l.Limite {
+	for _, t := range l.Bloqueantes() {
+		if t.Duracao > l.Limite {
 			l.Problemas = append(l.Problemas, Problema{Tabela: t.Tabela, Texto: fmt.Sprintf(
 				"%s bloqueada por %s, acima do limite de %s (%s)", t.Bloqueia(), Tempo(t.Duracao), Tempo(l.Limite), t.Onde)})
 		}

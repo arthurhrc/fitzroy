@@ -209,6 +209,96 @@ func TestTravas(t *testing.T) {
 	}
 }
 
+func TestTransacaoUnicaSeguraATravaAteOFim(t *testing.T) {
+	bd := apoio.Banco(t, true, loja)
+	const sql = "alter table pedido add x int; select pg_sleep(0.3)"
+	l := ensaiar(t, plano(t, bd, sql, nil))
+	if tr := trava(l, "pedido", "AccessExclusiveLock"); tr == nil || strings.Contains(tr.Onde, "sleep") {
+		t.Errorf("%+v", l.Travas)
+	}
+	p := plano(t, bd, "alter table pedido drop x; select pg_sleep(0.3)", nil)
+	p.TransacaoUnica = true
+	l = ensaiar(t, p)
+	if tr := trava(l, "pedido", "AccessExclusiveLock"); tr == nil || tr.Duracao < 300*time.Millisecond {
+		t.Errorf("a trava devia durar até o COMMIT: %+v", l.Travas)
+	}
+	p = plano(t, bd, "delete from linha; create index concurrently on pedido (valor)", nil)
+	p.TransacaoUnica = true
+	if tem := textos(ensaiar(t, p)); len(tem) != 1 || !strings.Contains(tem[0], "cannot run inside a transaction block") {
+		t.Error(tem)
+	}
+	if n := apoio.Valor(t, bd, "select count(*)::text from linha"); n != "3" {
+		t.Error("a falha não desfez o arquivo inteiro")
+	}
+}
+
+func TestTravaRepetidaReprovaUmaVez(t *testing.T) {
+	bd := apoio.Banco(t, true, loja)
+	// Trocar o tipo refaz o índice, que pede outra trava na mesma tabela.
+	p := plano(t, bd, "alter table linha alter n type bigint", nil)
+	p.limite = time.Nanosecond
+	l := ensaiar(t, p)
+	if trava(l, "linha", "ShareLock") == nil {
+		t.Fatalf("o caso não repete a trava: %+v", l.Travas)
+	}
+	n := 0
+	for _, s := range textos(l) {
+		if strings.HasPrefix(s, "linha: ") {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Errorf("a mesma trava reprovou %d vezes: %v", n, textos(l))
+	}
+}
+
+func TestSemValores(t *testing.T) {
+	const pessoas = "create table pessoa (id text primary key, email text unique); insert into pessoa values ('segredo1', 'segredo2'), ('x', 'y')"
+	for nome, sql := range map[string]string{
+		"linhas":    "update pessoa set email = 'segredo3' where id = 'segredo1'; delete from pessoa where id = 'x'; insert into pessoa values ('segredo4', '')",
+		"falha":     "update pessoa set email = 'segredo2'",
+		"conversão": "alter table pessoa alter email type int using email::int",
+	} {
+		t.Run(nome, func(t *testing.T) {
+			bd := apoio.Banco(t, true, pessoas)
+			l, err := Ensaiar(t.Context(), plano(t, bd, sql, nil), Opcoes{Amostra: 10, SemValores: true, Andamento: io.Discard})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(l.Problemas) == 0 {
+				t.Error("não reprovou")
+			}
+			if s := fmt.Sprintf("%+v", l); strings.Contains(s, "segredo") {
+				t.Errorf("vazou: %s", s)
+			}
+		})
+	}
+	t.Run("comando", func(t *testing.T) {
+		bd := apoio.Banco(t, true, pessoas)
+		var saida strings.Builder
+		p := planoComComando(t, bd, "DATABASE_URL", "begin; delete from pessoa where id = 'segredo1'; select pg_sleep(0.1); commit")
+		l, err := Ensaiar(t.Context(), p, Opcoes{Amostra: 10, SemValores: true, Andamento: &saida})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s := fmt.Sprintf("%+v", l) + saida.String(); strings.Contains(s, "segredo") || strings.Contains(s, "migrando") {
+			t.Errorf("vazou: %s", s)
+		}
+	})
+	t.Run("restauração", func(t *testing.T) {
+		copia := filepath.Join(t.TempDir(), "copia.sql")
+		if err := os.WriteFile(copia, []byte("create table t (id int);\ncopy t from stdin;\nsegredo\n\\.\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		p := plano(t, "postgres://x/y", "select 1", nil)
+		p.Copia = copia
+		_, err := Ensaiar(t.Context(), p, Opcoes{SemValores: true, Andamento: io.Discard})
+		if err == nil || strings.Contains(err.Error(), "segredo") || !strings.Contains(err.Error(), "22P02") {
+			t.Error(err)
+		}
+	})
+}
+
 func planoComComando(t *testing.T, bd, variavel, sql string) *Plano {
 	t.Helper()
 	t.Setenv("ANTESSALA_TESTE_SQL", sql)

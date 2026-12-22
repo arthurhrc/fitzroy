@@ -80,6 +80,21 @@ func TestRecusaArquivoQuebrado(t *testing.T) {
 	}
 }
 
+func TestSemValores(t *testing.T) {
+	for sql, quero := range map[string]string{
+		`alter table "Pedido" alter x type int`:  `alter table "Pedido" …`,
+		"select 'segredo'":                       "select …",
+		"select 42":                              "select …",
+		"do $$ segredo $$":                       "do …",
+		"-- segredo\nupdate t set a = 'segredo'": "update t set …",
+		"insert into t(a) values (1)":            "insert into …",
+	} {
+		if s := (Comando{Texto: sql}).SemValores(); s != quero {
+			t.Errorf("%q virou %q", sql, s)
+		}
+	}
+}
+
 func TestPalavrasIgnoramComentario(t *testing.T) {
 	c := Comando{Texto: "/* x */ -- y\n create  index\nconcurrently i on t(a)"}
 	if c.Palavras(3) != "CREATE INDEX CONCURRENTLY" {

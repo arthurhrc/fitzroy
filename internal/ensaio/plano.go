@@ -19,13 +19,16 @@ type Plano struct {
 	Nome string `json:"nome"`
 	// Copia é um arquivo do pg_dump, o endereço de um banco descartável ou
 	// $VARIAVEL, para o endereço não ficar escrito no arquivo.
-	Copia       string            `json:"copia"`
-	Migracao    string            `json:"migracao"`
-	Comando     []string          `json:"comando"`
-	Variaveis   []string          `json:"variaveis"`
-	Postgres    int               `json:"postgres"`
-	TravaMaxima string            `json:"trava_maxima"`
-	Espera      map[string]Espera `json:"espera"`
+	Copia       string   `json:"copia"`
+	Migracao    string   `json:"migracao"`
+	Comando     []string `json:"comando"`
+	Variaveis   []string `json:"variaveis"`
+	Postgres    int      `json:"postgres"`
+	TravaMaxima string   `json:"trava_maxima"`
+	// TransacaoUnica roda o arquivo inteiro em uma transação, como fazem o
+	// Prisma e outras ferramentas. As travas então só saem no fim.
+	TransacaoUnica bool              `json:"transacao_unica"`
+	Espera         map[string]Espera `json:"espera"`
 
 	pasta  string
 	limite time.Duration
@@ -93,6 +96,9 @@ func (p *Plano) preparar() error {
 	}
 	if (p.Migracao == "") == (len(p.Comando) == 0) {
 		return errors.New(`informe "migracao" ou "comando", um dos dois`)
+	}
+	if p.TransacaoUnica && p.Migracao == "" {
+		return errors.New(`"transacao_unica" vale para "migracao"; com "comando", quem decide é a ferramenta`)
 	}
 	if p.Migracao != "" {
 		p.Migracao = p.caminho(p.Migracao)

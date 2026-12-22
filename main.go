@@ -31,6 +31,7 @@ func main() {
 
 func rodar() error {
 	amostra := flag.Int("amostra", 50, "linhas guardadas no relatório para cada problema")
+	semValores := flag.Bool("sem-valores", false, "mostra só contagens e nomes, sem nenhum valor das linhas")
 	saida := flag.String("relatorio", "antessala.html", "arquivo do relatório")
 	flag.Usage = func() {
 		fmt.Fprintln(flag.CommandLine.Output(), "uso: antessala [opções] ensaio.json")
@@ -48,7 +49,7 @@ func rodar() error {
 	// O Ctrl-C também precisa derrubar e apagar o servidor temporário.
 	ctx, parar := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer parar()
-	l, err := ensaio.Ensaiar(ctx, p, ensaio.Opcoes{Amostra: *amostra, Andamento: os.Stderr})
+	l, err := ensaio.Ensaiar(ctx, p, ensaio.Opcoes{Amostra: *amostra, SemValores: *semValores, Andamento: os.Stderr})
 	if err != nil {
 		return err
 	}

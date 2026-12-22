@@ -30,6 +30,18 @@ func (c Comando) Resumo() string {
 	return s
 }
 
+// SemValores é um resumo que para antes do primeiro texto, número ou parêntese.
+func (c Comando) SemValores() string {
+	var s []string
+	for _, p := range strings.Fields(semComentario(c.Texto)) {
+		if len(s) == 3 || strings.ContainsAny(p, "'$(") || digito(p[0]) || p[0] == '-' {
+			break
+		}
+		s = append(s, p)
+	}
+	return strings.Join(append(s, "…"), " ")
+}
+
 // Palavras devolve as primeiras palavras em maiúsculas, para reconhecer o comando.
 func (c Comando) Palavras(n int) string {
 	p := strings.Fields(strings.ToUpper(semComentario(c.Texto)))

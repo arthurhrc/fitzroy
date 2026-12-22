@@ -63,12 +63,15 @@ A pasta `exemplos/centavos` converte a mesma tabela de reais para centavos de tr
 
 - `copia`: um arquivo do `pg_dump`, ou o endereço de um banco descartável. Com `"$COPIA_URL"`, o endereço vem da variável de ambiente. Dumps que não são texto precisam do `pg_restore` instalado.
 - `migracao` ou `comando`: um arquivo SQL, ou o comando da sua ferramenta, como `["yarn", "prisma", "migrate", "deploy"]`. O comando recebe a cópia em `DATABASE_URL` e nas variáveis `PG*`; se ele lê outras, liste em `variaveis`.
+- `transacao_unica`: `true` se a sua ferramenta aplica o arquivo inteiro em uma transação, como o Prisma. Sem isso, cada comando é gravado assim que termina, como no `psql`, e as travas parecem mais curtas do que serão.
 - `trava_maxima`: por quanto tempo uma tabela pode ficar sem leitura ou escrita. O padrão é 1 s.
-- `mudam`: à esquerda, a coluna depois da migração; à direita, uma expressão SQL sobre a linha de antes.
+- `mudam`: à esquerda, a coluna depois da migração; à direita, uma expressão SQL sobre a linha de antes. Nomes com maiúsculas vão entre aspas: `"\"valorCentavos\" = valor * 100"`. Se a coluna antiga era de ponto flutuante, pode haver fração de centavo guardada; a regra exata acusa essas linhas, e `round(valor::numeric * 100)` declara que arredondar é o esperado.
 - `linhas_somem`, `linhas_aparecem`: a condição SQL das linhas que podem sumir (vista antes) ou surgir (vista depois).
 - `tabela_some`: `true` se a tabela deve deixar de existir.
 
-O código de saída é 0 se nada fugiu do declarado, 1 se algo fugiu e 2 se o ensaio não aconteceu, então dá para usar em CI. O relatório mostra valores reais da cópia; trate o arquivo com o mesmo cuidado que ela.
+O código de saída é 0 se nada fugiu do declarado, 1 se algo fugiu e 2 se o ensaio não aconteceu, então dá para usar em CI.
+
+O terminal e o relatório mostram valores reais da cópia. Com `-sem-valores`, saem só nomes, contagens, travas e tempos, e a saída do comando é omitida. Use em CI quando a cópia tiver dados pessoais. Os nomes e as expressões que você escreveu no ensaio continuam aparecendo.
 
 ## O que reprova
 
