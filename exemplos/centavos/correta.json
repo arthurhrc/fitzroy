@@ -1,0 +1,11 @@
+{
+  "nome": "Centavos com numeric",
+  "copia": "copia.sql",
+  "migracao": "correta.sql",
+  "espera": {
+    "pedidos": {
+      "mudam": ["valor_centavos = valor * 100"],
+      "colunas_somem": ["valor"]
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "nome": "Centavos com ponto flutuante",
+  "copia": "copia.sql",
+  "migracao": "ingenua.sql",
+  "espera": {
+    "pedidos": {
+      "mudam": ["valor_centavos = valor * 100"],
+      "colunas_somem": ["valor"]
+    }
+  }
+}

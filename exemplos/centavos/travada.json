@@ -1,0 +1,12 @@
+{
+  "nome": "Centavos em uma transação só",
+  "copia": "copia.sql",
+  "migracao": "travada.sql",
+  "trava_maxima": "100ms",
+  "espera": {
+    "pedidos": {
+      "mudam": ["valor_centavos = valor * 100"],
+      "colunas_somem": ["valor"]
+    }
+  }
+}
